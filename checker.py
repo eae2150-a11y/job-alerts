@@ -114,6 +114,32 @@ def fetch(url, tries=4):
     raise last
 
 
+MS_MAX_PAGES = 10   # 10 results a page; "Microsoft AI" in New York alone ran to 87 results
+
+
+def _ms_positions(q, loc):
+    """Yield every Microsoft search result for one query and city, page by page.
+
+    The search API returns 10 results a page, and reading only the first page
+    missed most matches on busy searches such as "product manager" in Redmond.
+    """
+    import time
+    for start in range(0, MS_MAX_PAGES * 10, 10):
+        u = ("https://apply.careers.microsoft.com/api/pcsx/search?domain=microsoft.com"
+             f"&query={urllib.parse.quote(q)}&location={urllib.parse.quote(loc)}"
+             f"&start={start}&hl=en")
+        try:
+            d = fetch(u)
+        except Exception:
+            return
+        data = d.get("data") or {}
+        page = data.get("positions") or []
+        yield from page
+        if len(page) < 10 or start + 10 >= (data.get("count") or 0):
+            return
+        time.sleep(0.3)
+
+
 def fetch_text(url, tries=4):
     """Same retry policy as fetch(), for pages that are HTML rather than JSON."""
     import time
@@ -179,14 +205,7 @@ def postings(company, cfg):
         got = set()
         for q in cfg.get("queries", DEFAULT_QUERIES):
             for loc in cfg.get("locations", ["New York"]):
-                u = ("https://apply.careers.microsoft.com/api/pcsx/search?domain=microsoft.com"
-                     f"&query={urllib.parse.quote(q)}&location={urllib.parse.quote(loc)}"
-                     "&start=0&hl=en")
-                try:
-                    d = fetch(u)
-                except Exception:
-                    continue
-                for j in (d.get("data") or {}).get("positions", []):
+                for j in _ms_positions(q, loc):
                     jid = str(j.get("id") or j.get("displayJobId") or "")
                     if not jid or jid in got:
                         continue
@@ -197,8 +216,10 @@ def postings(company, cfg):
                     out.append(dict(id=jid, title=j.get("name", ""),
                                     team=j.get("department", "") or "", blurb="",
                                     location=lt, remote=bool(REMOTE.search(lt)),
-                                    url=j.get("positionUrl") or
-                                    f"https://apply.careers.microsoft.com/careers?pid={jid}",
+                                    url=("https://apply.careers.microsoft.com" + j["positionUrl"]
+                                         if str(j.get("positionUrl", "")).startswith("/")
+                                         else j.get("positionUrl") or
+                                         f"https://apply.careers.microsoft.com/careers?pid={jid}"),
                                     posted=str(j.get("postedTs", ""))))
     elif ats == "amazon":
         got = set()
