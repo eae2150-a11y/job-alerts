@@ -191,6 +191,7 @@
   },
   "Google": {
     "ats": "google",
+    "queries": ["forward deployed", "applied ai", "customer engineer", "solutions architect", "solutions engineer", "product manager", "go to market", "partnerships", "MBA", "AI strategy", "AI Futures", "strategy and operations", "generative AI", "Gemini", "account strategist", "AI strategist"],
     "locations": [
       "New York",
       "London",
