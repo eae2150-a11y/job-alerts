@@ -1,0 +1,110 @@
+#!/bin/bash
+# Run the watcher from the Mac mini every 30 minutes, in place of GitHub's
+# scheduler, which ran the 2-hourly cron only about 2.5 times a day in Nov/Dec 2026.
+#
+#   ./mini.sh install [seconds-between-runs]   default 1800 (30 minutes)
+#   ./mini.sh status                           is it loaded, last lines of the log
+#   ./mini.sh run                              one run now, same as the scheduled one
+#   ./mini.sh uninstall
+#
+# Each run pulls the latest watchlist and config from GitHub, checks the boards,
+# then commits and pushes state.json, so edits made from the laptop reach the mini
+# and the seen-job history stays in one place.
+#
+# Secrets live in ~/.config/jobwatch/env, outside this public repo:
+#   NTFY_TOPIC=...
+#   GMAIL_USER=...            (optional, for email alerts)
+#   GMAIL_APP_PASSWORD=...    (optional)
+#   ALERT_TO=...              (optional)
+#
+# Run this from a clone of the repo (git clone into ~/job-alerts), not from the
+# iCloud folder: iCloud can evict files and sync .git between two Macs.
+
+set -uo pipefail
+
+REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+LABEL="com.emilia.jobwatch"
+PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
+ENVFILE="$HOME/.config/jobwatch/env"
+LOG="$REPO/local-run.log"
+
+run_once() {
+  cd "$REPO" || exit 1
+  echo "=== $(date '+%Y-%m-%d %H:%M:%S') ==="
+  if [ -f "$ENVFILE" ]; then
+    set -a; . "$ENVFILE"; set +a
+  else
+    echo "No $ENVFILE, alerts will not send."
+  fi
+  git pull --rebase --autostash -q origin main || echo "git pull failed, running on the local copy"
+  /usr/bin/python3 run.py
+  git add -A
+  if git diff --cached --quiet; then
+    return 0
+  fi
+  git commit -q -m "state: $(date -u '+%Y-%m-%d %H:%M UTC') (mac mini)"
+  git push -q origin HEAD:main || { git pull --rebase -q origin main && git push -q origin HEAD:main; } \
+    || echo "git push failed, state is saved locally and will go up next run"
+}
+
+case "${1:-}" in
+run)
+  run_once
+  ;;
+install)
+  EVERY="${2:-1800}"
+  if [[ "$REPO" == *"Mobile Documents"* ]]; then
+    echo "This is the iCloud copy. Clone the repo to ~/job-alerts and install from there." >&2
+    exit 1
+  fi
+  if [ ! -f "$ENVFILE" ]; then
+    mkdir -p "$(dirname "$ENVFILE")"
+    printf 'NTFY_TOPIC=\nGMAIL_USER=\nGMAIL_APP_PASSWORD=\nALERT_TO=\n' > "$ENVFILE"
+    chmod 600 "$ENVFILE"
+    echo "Created $ENVFILE. Fill in NTFY_TOPIC (and the Gmail lines for email), then run install again."
+    exit 1
+  fi
+  mkdir -p "$HOME/Library/LaunchAgents"
+  cat > "$PLIST" <<PLISTEOF
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>$LABEL</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/bash</string>
+    <string>$REPO/mini.sh</string>
+    <string>run</string>
+  </array>
+  <key>WorkingDirectory</key><string>$REPO</string>
+  <key>StartInterval</key><integer>$EVERY</integer>
+  <key>RunAtLoad</key><true/>
+  <key>StandardOutPath</key><string>$LOG</string>
+  <key>StandardErrorPath</key><string>$LOG</string>
+</dict>
+</plist>
+PLISTEOF
+  launchctl bootout "gui/$UID/$LABEL" 2>/dev/null || true
+  launchctl bootstrap "gui/$UID" "$PLIST"
+  echo "Installed. Runs every $((EVERY / 60)) minutes while you are logged in. Log: $LOG"
+  ;;
+status)
+  if launchctl print "gui/$UID/$LABEL" >/dev/null 2>&1; then
+    launchctl print "gui/$UID/$LABEL" | grep -E "state =|last exit code|runs =" || true
+  else
+    echo "Not installed."
+  fi
+  echo "--- last lines of log ---"
+  tail -15 "$LOG" 2>/dev/null || echo "(no log yet)"
+  ;;
+uninstall)
+  launchctl bootout "gui/$UID/$LABEL" 2>/dev/null || true
+  rm -f "$PLIST"
+  echo "Removed."
+  ;;
+*)
+  sed -n '2,20p' "${BASH_SOURCE[0]}"
+  exit 1
+  ;;
+esac
