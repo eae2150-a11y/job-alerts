@@ -4,6 +4,12 @@ Checks every company on the watchlist every 2 hours and alerts on new postings
 that match the filters. Email plus a phone push. Runs on GitHub Actions, so nothing
 needs to be open on a laptop.
 
+## Where it runs now: the Mac mini
+
+GitHub's scheduler ran the 2-hourly cron about 2.5 times a day between 17 Nov and 8 Dec 2026, with a median gap of 9 hours and one of 27. The schedule is now off and the Mac mini runs mini.sh every 30 minutes. Each run pulls from GitHub, checks the boards, then commits and pushes state.json, so edit the watchlist from anywhere and push. The setup commands are at the top of mini.sh.
+
+It runs only while you are logged in, so after a restart (power cut, macOS update) log in once and it resumes. Pull before editing on the laptop, because the mini commits state every run.
+
 ## What it checks
 
 Fifty-one companies across four board types, each slug verified against the live API:
