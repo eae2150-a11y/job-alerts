@@ -1,13 +1,7 @@
 name: job watch
 
 on:
-  schedule:
-    # Every 2 hours at 17 past. Two deliberate choices. GitHub throttles scheduled
-    # workflows hardest when they fire often, and a */15 cron here was dropped
-    # entirely for six hours straight with no failed run to show for it. And :17
-    # avoids the top of the hour, when most of GitHub's cron jobs fire at once.
-    # Expect the run to start a few minutes after :17 even when it works.
-    - cron: "17 */2 * * *"
+  # No schedule: the Mac mini runs mini.sh every 30 minutes. GitHub ran this cron only about 2.5 times a day.
   workflow_dispatch:
 
 # Never let two runs overlap: both would read the same state and the second would
