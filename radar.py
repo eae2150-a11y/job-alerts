@@ -100,7 +100,7 @@ on run argv
   set out to ""
   tell application "Mail"
     set acct to account "iCloud"
-    repeat with boxName in {"INBOX", "Junk"}
+    repeat with boxName in {"INBOX", "Junk", "Company Radar"}
       try
         set mb to mailbox boxName of acct
         set ms to (messages of mb whose date received > cutoff and subject contains "[CR-")
@@ -120,6 +120,37 @@ def osa(script, *args, timeout=120):
     if r.returncode:
         sys.exit("radar: Mail error: " + r.stderr.strip())
     return r.stdout.rstrip("\n")
+
+TIDY_AS = r"""
+on run argv
+  tell application "Mail"
+    set acct to account "iCloud"
+    if not (exists mailbox "Company Radar" of acct) then make new mailbox with properties {name:"Company Radar"} at acct
+    set dest to mailbox "Company Radar" of acct
+    set n to 0
+    repeat with boxName in {"INBOX", "Junk", "Sent Messages"}
+      try
+        set ms to (messages of mailbox boxName of acct whose subject contains "[CR-")
+        repeat with m in ms
+          move m to dest
+          set n to n + 1
+        end repeat
+      end try
+    end repeat
+  end tell
+  return n as string
+end run
+"""
+
+
+def mail_tidy():
+    """File every Company Radar copy in iCloud (sent copy, the forwarded copy from
+    Columbia, replies, confirmations) into one 'Company Radar' folder, so only the
+    Columbia inbox shows the brief. Moves, never deletes."""
+    try:
+        return osa(TIDY_AS)
+    except SystemExit as e:
+        print(e)
 
 
 def mail_from():
@@ -303,6 +334,9 @@ def cmd_send(out):
     mail_send(b["subject"], b["body"])
     print(f"radar: sent {b['subject']}")
     cmd_record(out, "brief:" + b["brief_id"])
+    import time
+    time.sleep(20)
+    mail_tidy()
 
 
 def cmd_replies(dry):
@@ -312,6 +346,7 @@ def cmd_replies(dry):
         print("radar: no briefs yet")
         return
     n = 0
+    mail_tidy()
     for m in mail_replies():
         if m["id"] in led["handled_msgs"]:
             continue
@@ -327,7 +362,7 @@ def cmd_replies(dry):
         with contextlib.redirect_stdout(buf):
             cmd_apply(tag.group(1), m["id"], f.name, dry)
         os.unlink(f.name)
-        res = buf.getvalue().strip().splitlines()[-1]
+        res = next((ln for ln in reversed(buf.getvalue().splitlines()) if ln.startswith("{")), "{}")
         print(f"radar: reply to [CR-{tag.group(1)}]: {res}")
         n += 1
         if dry:
@@ -349,7 +384,11 @@ def cmd_replies(dry):
         subj = m["subject"] if m["subject"].lower().startswith("re:") else "Re: " + m["subject"]
         mail_send(subj, msg)
         led = load()
-    if not n:
+    if n:
+        import time
+        time.sleep(20)
+        mail_tidy()
+    else:
         print("radar: no new replies")
 
 
