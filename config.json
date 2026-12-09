@@ -52,7 +52,7 @@
     "\\b(electrical|validation|firmware|asic|silicon|circuit|analog|hardware|mechanical|software|research)\\b",
     "\\bscientist\\b"
   ],
-  "_skip_note": "Screened out on the title alone. Seniority first, then functions that are not hers, then advertising: she is not interested in Google Ads or ad sales.",
+  "_skip_note": "Screened out on the title alone. Seniority first, then functions that are not hers, then advertising: she is not interested in Google Ads or ad sales. Dec 2026 review: no workplace operations, applied AI engineer, or solutions/cloud/innovation architect roles; she wants BD-side, not engineering.",
   "skip": [
     "^(sr\\.?|senior|staff|lead|principal|head|chief\\s+(technology|financial|revenue|people))\\b",
     "\\b(sr\\.?|senior|staff|principal)\\s",
@@ -99,15 +99,20 @@
     "help\\s*desk|desktop\\s+support",
     "billing|accounts\\s+(payable|receivable)|\\bcollections\\b",
     "strategic\\s+finance|\\bfp&a\\b|financial\\s+planning",
-    "escalation"
+    "escalation",
+    "workplace\\s+(operations|experience)",
+    "applied\\s+ai\\s+engineer",
+    "solutions?\\s+architect",
+    "cloud\\s+solution",
+    "innovation\\s+architect"
   ],
   "_locations_note": "A posting is alerted only if its location string lands in one of the buckets listed in keep_locations. Order matters: the first pattern that matches wins, so NY sits above Remote and 'Remote - New York' counts as NY. Drop a bucket from keep_locations to stop alerting on it without deleting its pattern.",
   "location_buckets": {
     "NY": "new york|nyc|\\bny\\b|brooklyn|manhattan",
     "London": "\\blondon\\b(?!,?\\s*(?:on|ont|ontario))|united kingdom|\\buk\\b|\\bengland\\b",
     "Paris": "\\bparis\\b(?!,?\\s*(?:tx|texas))|\\bfrance\\b",
-    "SF": "san francisco|\\bsfo?\\b|bay area|palo alto|mountain view|menlo park|sunnyvale|redwood city|\\boakland\\b",
-    "Germany": "\\bgermany\\b|\\bberlin\\b|munich|m\u00fcnchen|hamburg|frankfurt|cologne|k\u00f6ln|stuttgart|d\u00fcsseldorf|dusseldorf",
+    "SF": "san francisco|\\bsfo?\\b|bay area|palo alto|mountain view|menlo park|sunnyvale|redwood city|\\boakland\\b|san jose|santa clara|emeryville|berkeley|san mateo|san leandro|south san francisco|cupertino|burlingame|foster city|san carlos|silicon valley",
+    "Germany": "\\bgermany\\b|\\bberlin\\b|munich|münchen|hamburg|frankfurt|cologne|köln|stuttgart|düsseldorf|dusseldorf",
     "Remote": "remote|anywhere|distributed"
   },
   "keep_locations": [
