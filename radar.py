@@ -105,9 +105,7 @@ on run argv
         set mb to mailbox boxName of acct
         set ms to (messages of mb whose date received > cutoff and subject contains "[CR-")
         repeat with m in ms
-          if (sender of m) contains fromAddr then
-            set out to out & (message id of m) & US & (subject of m) & US & (content of m) & RS
-          end if
+          set out to out & (message id of m) & US & (sender of m) & US & (subject of m) & US & (content of m) & RS
         end repeat
       end try
     end repeat
@@ -135,13 +133,25 @@ def mail_send(subject, body, to=None):
     osa(SEND_AS, mail_from(), to, subject, body)
 
 
+def reply_senders():
+    """Her own school addresses. Outlook may send from the GSB alias, not eae2150.
+    Never include the iCloud address: the confirmations go out from it."""
+    extra = os.environ.get("RADAR_REPLY_FROM", "eemcke27@gsb.columbia.edu")
+    addrs = {a.strip().lower() for a in (os.environ.get("ALERT_TO", "") + "," + extra).split(",") if a.strip()}
+    return addrs - {mail_from().lower()}
+
+
 def mail_replies(days=30):
-    raw = osa(READ_AS, os.environ.get("ALERT_TO", "").strip(), str(days))
+    raw = osa(READ_AS, "", str(days))
+    ok = reply_senders()
     out = []
     for rec in raw.split(RS):
-        parts = rec.split(US, 2)
-        if len(parts) == 3:
-            out.append({"id": parts[0].strip(), "subject": parts[1], "body": parts[2]})
+        parts = rec.split(US, 3)
+        if len(parts) != 4:
+            continue
+        addr = re.search(r"[\w.%+-]+@[\w.-]+", parts[1])
+        if addr and addr.group(0).lower() in ok:
+            out.append({"id": parts[0].strip(), "subject": parts[2], "body": parts[3]})
     return out
 
 
@@ -323,6 +333,8 @@ def cmd_replies(dry):
         if dry:
             continue
         r = json.loads(res)
+        if r["understood"] and not (r["added"] or r["skipped"]):
+            continue  # a repeat of an answer already applied: no second confirmation
         if r["understood"]:
             parts = []
             if r["added"] or r["already_in_outreach"]:
