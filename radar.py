@@ -2,11 +2,12 @@
 """Company Radar by email: a morning brief of new companies, and replies that add them.
 
 Nothing reaches Notion until you answer. The daily Claude task (company-radar)
-researches candidates, renders the brief with this script, and sends it from and
-to the Columbia mailbox through Claude's Gmail connector, so it lands in Outlook
-and no mail password is stored here. You just reply. The same task, plus a midday
-and an evening check (company-radar-replies), reads your replies and hands each
-one to `apply`, which adds what you chose to Outreach as "1. Target".
+researches candidates and runs `send`, which has Mail on this Mac send the brief
+from your iCloud address to your Columbia inbox (Outlook). Mail is already signed
+in to iCloud, so no password is stored here. You hit reply; the reply lands in
+iCloud, and `replies` (run by the same task plus a midday and an evening check,
+company-radar-replies) reads it in Mail, adds what you chose to Outreach as
+"1. Target", and mails you a one-line confirmation.
 
 How to answer (reply to the brief, the top of your reply is all that is read):
     add 1 3          or just: 1, 3
@@ -18,7 +19,9 @@ can be answered later by replying to the same brief again.
 
   python3 radar.py seen                         # names already suggested, with status
   python3 radar.py render candidates.json out.json   # build the brief, record nothing
-  python3 radar.py record out.json <message-id>      # after sending: log it, ping the phone
+  python3 radar.py send out.json               # mail it via Mail.app, log it, ping the phone
+  python3 radar.py replies [--dry-run]          # read replies in Mail, apply, confirm
+  python3 radar.py record out.json <message-id>      # log a brief sent some other way
   python3 radar.py open                         # briefs with unanswered numbers
   python3 radar.py apply <brief-id> <message-id> reply.txt [--dry-run]
   python3 radar.py parse "add 1 and 3, skip 2" 3     # test the reply parser
@@ -66,6 +69,80 @@ def outreach_names():
             if prop.get("type") == "title":
                 names[core(text(prop))] = row["url"]
     return names
+
+
+# ---------- Mail.app (iCloud, signed in on this Mac; no password here) ----------
+import subprocess  # noqa: E402
+
+RS, US = "\x1e", "\x1f"
+
+SEND_AS = r"""
+on run argv
+  set {theSender, theTo, theSubject, theBody} to argv
+  tell application "Mail"
+    set m to make new outgoing message with properties {subject:theSubject, content:theBody, visible:false}
+    tell m
+      set sender to theSender
+      make new to recipient at end of to recipients with properties {address:theTo}
+    end tell
+    send m
+  end tell
+  return "ok"
+end run
+"""
+
+READ_AS = r"""
+on run argv
+  set {fromAddr, nDays} to argv
+  set RS to character id 30
+  set US to character id 31
+  set cutoff to (current date) - (nDays as integer) * days
+  set out to ""
+  tell application "Mail"
+    set acct to account "iCloud"
+    repeat with boxName in {"INBOX", "Junk"}
+      try
+        set mb to mailbox boxName of acct
+        set ms to (messages of mb whose date received > cutoff and subject contains "[CR-")
+        repeat with m in ms
+          if (sender of m) contains fromAddr then
+            set out to out & (message id of m) & US & (subject of m) & US & (content of m) & RS
+          end if
+        end repeat
+      end try
+    end repeat
+  end tell
+  return out
+end run
+"""
+
+
+def osa(script, *args, timeout=120):
+    r = subprocess.run(["osascript", "-", *args], input=script, capture_output=True, text=True, timeout=timeout)
+    if r.returncode:
+        sys.exit("radar: Mail error: " + r.stderr.strip())
+    return r.stdout.rstrip("\n")
+
+
+def mail_from():
+    return (os.environ.get("MAIL_USER") or os.environ.get("GMAIL_USER") or "").strip()
+
+
+def mail_send(subject, body, to=None):
+    to = to or os.environ.get("ALERT_TO", "").strip()
+    if not (to and mail_from()):
+        sys.exit("radar: ALERT_TO or GMAIL_USER not set")
+    osa(SEND_AS, mail_from(), to, subject, body)
+
+
+def mail_replies(days=30):
+    raw = osa(READ_AS, os.environ.get("ALERT_TO", "").strip(), str(days))
+    out = []
+    for rec in raw.split(RS):
+        parts = rec.split(US, 2)
+        if len(parts) == 3:
+            out.append({"id": parts[0].strip(), "subject": parts[1], "body": parts[2]})
+    return out
 
 
 # ---------- send ----------
@@ -210,6 +287,60 @@ def cmd_record(out, msg_id):
                      tags="mag")
 
 
+def cmd_send(out):
+    with open(out) as f:
+        b = json.load(f)
+    mail_send(b["subject"], b["body"])
+    print(f"radar: sent {b['subject']}")
+    cmd_record(out, "brief:" + b["brief_id"])
+
+
+def cmd_replies(dry):
+    import tempfile
+    led = load()
+    if not led["briefs"]:
+        print("radar: no briefs yet")
+        return
+    n = 0
+    for m in mail_replies():
+        if m["id"] in led["handled_msgs"]:
+            continue
+        if not re.match(r"\s*(re|aw|antw|sv)\s*:", m["subject"], re.I):
+            continue  # the brief itself (e.g. forwarded to iCloud), not a reply
+        tag = re.search(r"\[CR-([0-9]{4}-[0-9]{2}-[0-9]{2}(?:-[0-9]+)?)\]", m["subject"])
+        if not tag or tag.group(1) not in led["briefs"]:
+            continue
+        with tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False) as f:
+            f.write(m["body"])
+        import io, contextlib
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            cmd_apply(tag.group(1), m["id"], f.name, dry)
+        os.unlink(f.name)
+        res = buf.getvalue().strip().splitlines()[-1]
+        print(f"radar: reply to [CR-{tag.group(1)}]: {res}")
+        n += 1
+        if dry:
+            continue
+        r = json.loads(res)
+        if r["understood"]:
+            parts = []
+            if r["added"] or r["already_in_outreach"]:
+                parts.append("Added to Outreach: " + ", ".join(r["added"] + r["already_in_outreach"]) + ".")
+            if r["skipped"]:
+                parts.append("Skipped: " + ", ".join(r["skipped"]) + ".")
+            if r["still_open"]:
+                parts.append("Still open: " + ", ".join(r["still_open"]) + ".")
+            msg = " ".join(parts)
+        else:
+            msg = "I couldn't read a choice. Reply with numbers, e.g. add 1 3, skip 2, or none."
+        subj = m["subject"] if m["subject"].lower().startswith("re:") else "Re: " + m["subject"]
+        mail_send(subj, msg)
+        led = load()
+    if not n:
+        print("radar: no new replies")
+
+
 def cmd_open():
     led = load()
     print("brief messages (never treat these as replies): " + " ".join(led["brief_msgs"]))
@@ -273,6 +404,10 @@ def main():
         cmd_render(args[1], args[2])
     elif cmd == "record" and len(args) == 3:
         cmd_record(args[1], args[2])
+    elif cmd == "send" and len(args) == 2:
+        cmd_send(args[1])
+    elif cmd == "replies":
+        cmd_replies(dry)
     elif cmd == "open":
         cmd_open()
     elif cmd == "apply" and len(args) == 4:

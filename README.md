@@ -186,10 +186,13 @@ source. New York and London come first. On a day with nothing worth sending, no
 email.
 
 Reply to the brief: `add 1 3`, `add all`, `skip 2`, `none`, or a company name.
-The brief is sent from and to your Columbia mailbox through Claude's Gmail
-connector, so no mail password is stored on this Mac. Your replies are read by the
-morning run and by two checks at 12:30 and 18:30 (`company-radar-replies`), which
-hand each one to `radar.py apply`: it adds the companies you chose to Outreach as
+The brief is sent by Mail on the Mac mini from your iCloud address (Mail is
+already signed in, so no mail password is stored here), and your reply goes back
+to iCloud. Columbia's Google mailbox only holds mail you send, so Claude's Gmail
+connector cannot see replies; that is why it is not used. Replies are read by the
+morning run and by two checks at 12:30 and 18:30 (`company-radar-replies`), both
+running `radar.py replies`: only messages from your Columbia address whose subject
+starts with "Re:" count. It adds the companies you chose to Outreach as
 "1. Target", pings your phone, and the watcher starts on their job boards. Skipped
 companies are never suggested again; numbers you do not mention stay open. The
 ledger of what was suggested and decided is `~/.config/jobwatch/radar_ledger.json`,
