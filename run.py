@@ -66,6 +66,10 @@ def collect(watch, skip_ats=()):
 
         matches = [j for j in jobs if checker.wanted(j) and checker.keep_location(j)]
         fresh[company] = sorted({j["id"] for j in matches})
+        # Search-driven boards return a different top-100 from run to run, so a role can
+        # drop out and come back. Remember every id seen there, or it alerts twice.
+        if watch[company].get("ats") in SLOW_ATS:
+            fresh[company] = sorted(set(fresh[company]) | set(state.get(company, [])))
         if seeding:
             continue
         seen = set(state.get(company, []))
