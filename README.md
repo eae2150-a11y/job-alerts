@@ -176,20 +176,27 @@ python3 run.py              # normal run
 - **This repo is public.** The company list, the filters and the seen-job history are
   all visible. Referral contacts and notes about people are deliberately not in here.
 
-## Company Radar: new companies, only with your approval
+## Company Radar: a morning email, and you reply with what to add
 
-A weekly Claude scheduled task (`company-radar`, Mondays) reads the week's AI
-funding and launch news plus your recent meetings, and writes at most five
-suggestions to the Notion **Company Radar** database as `Pending`. It never
-touches Outreach.
+A daily Claude scheduled task (`company-radar`, 7:30am on this Mac mini) reads the
+last two days of AI funding and launch news plus your recent meetings, and emails
+at most three companies to `ALERT_TO` (your Columbia address, so it lands in
+Outlook). Each has the city, the signal, why it fits you, who to contact and a
+source. New York and London come first. On a day with nothing worth sending, no
+email.
 
-You decide each row: set **Decision** to `Approve` or `Reject`.
-- `Approve`: within two minutes `radar_approve.py` (run by `mini.sh`) creates the
-  Outreach row as "1. Target", marks the radar row `Added`, and the watcher starts
-  checking the company's job board.
-- `Reject`: the radar never suggests that company again.
-- Leave it `Pending`: it stays in the queue. While ten or more rows are pending,
-  the radar adds at most two a week, so the queue cannot pile up.
+Reply to the brief: `add 1 3`, `add all`, `skip 2`, `none`, or a company name.
+Within two minutes `radar.py replies` (run by `mini.sh`) reads your reply from the
+sending mailbox, adds those companies to Outreach as "1. Target", replies with what
+it did, and the watcher starts on their job boards. Skipped companies are never
+suggested again; numbers you do not mention stay open. Only replies from
+`ALERT_TO` are acted on.
 
-The Notion integration must be connected to the Company Radar database
-(database menu → Connections) for approvals to move.
+Mail goes out and is read through `MAIL_USER` (the older `GMAIL_USER` name works).
+For an iCloud address that needs an app-specific password from account.apple.com
+in `MAIL_APP_PASSWORD`; for Gmail, a Gmail app password. The ledger of what was
+suggested and decided is `~/.config/jobwatch/radar_ledger.json`, outside this
+public repo. `radar.py` has the commands, including `--dry-run` for each.
+
+The older Notion **Company Radar** database is retired. `radar_approve.py` still
+moves any row set to Approve there, so nothing in it is stranded.
