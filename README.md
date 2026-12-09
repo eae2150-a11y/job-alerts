@@ -186,17 +186,14 @@ source. New York and London come first. On a day with nothing worth sending, no
 email.
 
 Reply to the brief: `add 1 3`, `add all`, `skip 2`, `none`, or a company name.
-Within two minutes `radar.py replies` (run by `mini.sh`) reads your reply from the
-sending mailbox, adds those companies to Outreach as "1. Target", replies with what
-it did, and the watcher starts on their job boards. Skipped companies are never
-suggested again; numbers you do not mention stay open. Only replies from
-`ALERT_TO` are acted on.
-
-Mail goes out and is read through `MAIL_USER` (the older `GMAIL_USER` name works).
-For an iCloud address that needs an app-specific password from account.apple.com
-in `MAIL_APP_PASSWORD`; for Gmail, a Gmail app password. The ledger of what was
-suggested and decided is `~/.config/jobwatch/radar_ledger.json`, outside this
-public repo. `radar.py` has the commands, including `--dry-run` for each.
+The brief is sent from and to your Columbia mailbox through Claude's Gmail
+connector, so no mail password is stored on this Mac. Your replies are read by the
+morning run and by two checks at 12:30 and 18:30 (`company-radar-replies`), which
+hand each one to `radar.py apply`: it adds the companies you chose to Outreach as
+"1. Target", pings your phone, and the watcher starts on their job boards. Skipped
+companies are never suggested again; numbers you do not mention stay open. The
+ledger of what was suggested and decided is `~/.config/jobwatch/radar_ledger.json`,
+outside this public repo.
 
 The older Notion **Company Radar** database is retired. `radar_approve.py` still
 moves any row set to Approve there, so nothing in it is stranded.

@@ -45,8 +45,6 @@ run_once() {
   # Companies approved in the Notion Company Radar queue go into Outreach first.
   if [ -n "${NOTION_TOKEN:-}" ]; then
     /usr/bin/python3 radar_approve.py || echo "radar approvals failed, continuing"
-    # Replies to the emailed Company Radar brief ("add 1 3") go into Outreach.
-    /usr/bin/python3 radar.py replies || echo "radar replies failed, continuing"
     /usr/bin/python3 watchlist_sync.py || echo "watchlist sync failed, checking the current watchlist"
   fi
   # Most boards every run; Microsoft, Amazon and Google, which take about two minutes,

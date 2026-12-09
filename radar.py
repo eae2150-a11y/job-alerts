@@ -2,31 +2,31 @@
 """Company Radar by email: a morning brief of new companies, and replies that add them.
 
 Nothing reaches Notion until you answer. The daily Claude task (company-radar)
-researches candidates and hands them to `send`. You read the brief in Outlook
-(it goes to ALERT_TO) and just reply. mini.sh runs `replies` every couple of
-minutes, which reads your answer from the sender mailbox and adds what you chose
-to the Outreach tracker as "1. Target".
+researches candidates, renders the brief with this script, and sends it from and
+to the Columbia mailbox through Claude's Gmail connector, so it lands in Outlook
+and no mail password is stored here. You just reply. The same task, plus a midday
+and an evening check (company-radar-replies), reads your replies and hands each
+one to `apply`, which adds what you chose to Outreach as "1. Target".
 
 How to answer (reply to the brief, the top of your reply is all that is read):
     add 1 3          or just: 1, 3
-    add all
+    add all          add all but 2
     skip 2           (never suggested again)
     none             (skip everything in that brief)
 Company names work too: "add Arondite". Numbers you do not mention stay open and
 can be answered later by replying to the same brief again.
 
-  python3 radar.py seen                    # names already suggested, for the Claude task
-  python3 radar.py send candidates.json    # send today's brief
-  python3 radar.py send candidates.json --dry-run
-  python3 radar.py replies [--dry-run]     # process replies (mini.sh runs this)
-  python3 radar.py parse "add 1 and 3, skip 2" 3   # test the reply parser
+  python3 radar.py seen                         # names already suggested, with status
+  python3 radar.py render candidates.json out.json   # build the brief, record nothing
+  python3 radar.py record out.json <message-id>      # after sending: log it, ping the phone
+  python3 radar.py open                         # briefs with unanswered numbers
+  python3 radar.py apply <brief-id> <message-id> reply.txt [--dry-run]
+  python3 radar.py parse "add 1 and 3, skip 2" 3     # test the reply parser
 
 The ledger of what was suggested and decided lives outside this public repo, in
 ~/.config/jobwatch/radar_ledger.json, because it holds notes about people.
 """
-import datetime, email, html, imaplib, json, os, re, sys
-from email.header import decode_header, make_header
-from email.utils import parseaddr
+import datetime, html, json, os, re, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -34,16 +34,18 @@ import notify  # noqa: E402
 from radar_approve import api, query_all, text, core, rich  # noqa: E402
 
 LEDGER = os.path.expanduser(os.environ.get("RADAR_LEDGER", "~/.config/jobwatch/radar_ledger.json"))
-TAG = re.compile(r"\[CR-(\d{4}-\d{2}-\d{2}(?:-\d+)?)\]")
 
 
 # ---------- ledger ----------
 def load():
     try:
         with open(LEDGER) as f:
-            return json.load(f)
+            led = json.load(f)
     except FileNotFoundError:
-        return {"companies": {}, "briefs": {}}
+        led = {}
+    for k in ("companies", "briefs", "brief_msgs", "handled_msgs"):
+        led.setdefault(k, {} if k in ("companies", "briefs") else [])
+    return led
 
 
 def save(led):
@@ -57,7 +59,7 @@ def save(led):
 
 def outreach_names():
     if not (os.environ.get("NOTION_TOKEN", "").strip() and os.environ.get("DATABASE_ID", "").strip()):
-        return {}
+        sys.exit("radar: NOTION_TOKEN or DATABASE_ID not set")
     names = {}
     for row in query_all(os.environ["DATABASE_ID"].strip()):
         for prop in row["properties"].values():
@@ -96,44 +98,6 @@ def render(brief_id, items):
                  f"<p>{html.escape(lines[0])}</p>{''.join(rows)}"
                  "<p style='color:#666'>Nothing is added until you reply. Unanswered numbers stay open.</p></div>")
     return subject, "\n".join(lines), body_html
-
-
-def cmd_send(path, dry):
-    with open(path) as f:
-        cands = json.load(f)
-    led = load()
-    tracked = outreach_names()
-    items, dropped = [], []
-    for c in cands:
-        name = (c.get("company") or "").strip()
-        k = core(name)
-        if not name or k in led["companies"] or k in tracked or any(core(i["company"]) == k for i in items):
-            dropped.append(name)
-            continue
-        items.append(c)
-    for d in dropped:
-        print(f"radar: {d} already suggested or tracked, left out")
-    if not items:
-        print("radar: nothing new to send")
-        return
-    brief_id = datetime.date.today().isoformat()
-    n = 2
-    while brief_id in led["briefs"]:
-        brief_id = f"{datetime.date.today().isoformat()}-{n}"
-        n += 1
-    subject, body, body_html = render(brief_id, items)
-    if dry:
-        print(subject + "\n\n" + body)
-        return
-    if not notify.send_email(subject, body, body_html):
-        sys.exit("radar: email failed, nothing recorded, so the same companies can be sent again")
-    led["briefs"][brief_id] = [c["company"] for c in items]
-    for i, c in enumerate(items, 1):
-        led["companies"][core(c["company"])] = {**c, "status": "open", "brief": brief_id, "n": i}
-    save(led)
-    notify.send_push("Company Radar: " + str(len(items)) + " to review",
-                     ", ".join(c["company"] for c in items) + ". Brief is in your Columbia inbox; reply with the numbers to add.",
-                     tags="mag")
 
 
 # ---------- replies ----------
@@ -180,27 +144,6 @@ def parse(reply, names):
 QUOTE_START = re.compile(r"^(>|on .+ wrote:|from:|-----original message|________________|sent from my)", re.I)
 
 
-def reply_text(msg):
-    plain, htm = "", ""
-    for part in msg.walk():
-        if part.get_content_maintype() == "multipart" or part.get_filename():
-            continue
-        payload = part.get_payload(decode=True) or b""
-        s = payload.decode(part.get_content_charset() or "utf-8", "replace")
-        if part.get_content_type() == "text/plain" and not plain:
-            plain = s
-        elif part.get_content_type() == "text/html" and not htm:
-            htm = s
-    if not plain and htm:
-        plain = html.unescape(re.sub(r"<[^>]+>", "\n", re.sub(r"(?is)<(style|script).*?</\1>", "", htm)))
-    keep = []
-    for line in plain.splitlines():
-        if QUOTE_START.match(line.strip()):
-            break
-        keep.append(line)
-    return "\n".join(keep).strip()
-
-
 def add_to_outreach(c, tracked, dry):
     k = core(c["company"])
     if k in tracked:
@@ -224,78 +167,99 @@ def add_to_outreach(c, tracked, dry):
     return page["url"], True
 
 
-def cmd_replies(dry):
-    user, password, _, imap_host = notify.mail_account()
-    allowed = {a.strip().lower() for a in (os.environ.get("ALERT_TO", "") + "," + os.environ.get("RADAR_REPLY_FROM", "")).split(",") if a.strip()}
-    if not (user and password and allowed):
-        print("radar: mail account or ALERT_TO not set, skipping replies")
-        return
+def cmd_render(path, out):
+    with open(path) as f:
+        cands = json.load(f)
     led = load()
-    if not led["briefs"]:
+    tracked = outreach_names()
+    items = []
+    for c in cands:
+        name = (c.get("company") or "").strip()
+        k = core(name)
+        if not name or k in led["companies"] or k in tracked or any(core(i["company"]) == k for i in items):
+            print(f"radar: {name} already suggested or tracked, left out")
+            continue
+        items.append(c)
+    if not items:
+        print("radar: nothing new to send")
         return
-    M = imaplib.IMAP4_SSL(imap_host, timeout=30)
-    try:
-        M.login(user, password)
-        M.select("INBOX", readonly=dry)
-        typ, data = M.search(None, '(UNSEEN SUBJECT "[CR-")')
-        ids = data[0].split() if typ == "OK" else []
-        tracked = None
-        for mid in ids:
-            typ, raw = M.fetch(mid, "(BODY.PEEK[])")
-            msg = email.message_from_bytes(raw[0][1])
-            subject = str(make_header(decode_header(msg.get("Subject", ""))))
-            sender = parseaddr(msg.get("From", ""))[1].lower()
-            m = TAG.search(subject)
-            if not m or m.group(1) not in led["briefs"]:
-                continue
-            if sender not in allowed:
-                print(f"radar: ignoring a reply from an address not in ALERT_TO")
-                if not dry:
-                    M.store(mid, "+FLAGS", "\\Seen")
-                continue
-            brief_id = m.group(1)
-            names = led["briefs"][brief_id]
-            body = reply_text(msg)
-            add, skip = parse(body, names)
-            if tracked is None:
-                tracked = outreach_names()
-            added, already, skipped = [], [], []
-            for i in sorted(add):
-                c = led["companies"][core(names[i - 1])]
-                url, new = add_to_outreach(c, tracked, dry)
-                (added if new else already).append(c["company"])
-                c.update(status="added", decided=datetime.date.today().isoformat(), outreach=url)
-            for i in sorted(skip):
-                c = led["companies"][core(names[i - 1])]
-                if c["status"] != "added":
-                    c.update(status="skipped", decided=datetime.date.today().isoformat())
-                    skipped.append(c["company"])
-            print(f"radar: reply to {brief_id}: add {added + already}, skip {skipped}")
-            if dry:
-                continue
-            save(led)
-            M.store(mid, "+FLAGS", "\\Seen")
-            still = [nm for nm in names if led["companies"][core(nm)]["status"] == "open"]
-            parts = []
-            if added:
-                parts.append("Added to Outreach: " + ", ".join(added) + ". The job watcher starts on them within minutes.")
-            if already:
-                parts.append("Already in Outreach: " + ", ".join(already) + ".")
-            if skipped:
-                parts.append("Skipped for good: " + ", ".join(skipped) + ".")
-            if still:
-                parts.append("Still open: " + ", ".join(still) + ".")
-            if not (added or already or skipped):
-                parts.append("I could not read a choice in your reply. Reply with numbers, e.g. \"add 1 3\" or \"none\".")
-            notify.send_email("Re: " + subject, "\n".join(parts), to=sender,
-                              headers={"In-Reply-To": msg.get("Message-ID", ""), "References": msg.get("Message-ID", "")})
-            if added:
-                notify.send_push("Added to Outreach", ", ".join(added), tags="memo")
-    finally:
-        try:
-            M.logout()
-        except Exception:
-            pass
+    brief_id, n = datetime.date.today().isoformat(), 2
+    while brief_id in led["briefs"]:
+        brief_id = f"{datetime.date.today().isoformat()}-{n}"
+        n += 1
+    subject, body, body_html = render(brief_id, items)
+    with open(out, "w") as f:
+        json.dump({"brief_id": brief_id, "subject": subject, "body": body, "html": body_html,
+                   "items": items, "to": os.environ.get("ALERT_TO", "").strip()}, f, indent=1, ensure_ascii=False)
+    print(f"radar: brief {brief_id} with {len(items)} written to {out}")
+    print("subject: " + subject)
+
+
+def cmd_record(out, msg_id):
+    with open(out) as f:
+        b = json.load(f)
+    led = load()
+    led["briefs"][b["brief_id"]] = [c["company"] for c in b["items"]]
+    for i, c in enumerate(b["items"], 1):
+        led["companies"][core(c["company"])] = {**c, "status": "open", "brief": b["brief_id"], "n": i}
+    led["brief_msgs"].append(msg_id)
+    save(led)
+    print(f"radar: recorded brief {b['brief_id']}")
+    notify.send_push("Company Radar: " + str(len(b["items"])) + " to review",
+                     ", ".join(c["company"] for c in b["items"]) + ". In your Columbia inbox; reply with the numbers to add.",
+                     tags="mag")
+
+
+def cmd_open():
+    led = load()
+    print("brief messages (never treat these as replies): " + " ".join(led["brief_msgs"]))
+    print("already handled replies: " + " ".join(led["handled_msgs"]))
+    for bid, names in led["briefs"].items():
+        st = [f"{i}. {nm} [{led['companies'][core(nm)]['status']}]" for i, nm in enumerate(names, 1)]
+        print(f"[CR-{bid}] " + "; ".join(st))
+
+
+def cmd_apply(brief_id, msg_id, path, dry):
+    led = load()
+    if brief_id not in led["briefs"]:
+        sys.exit(f"radar: no brief {brief_id}")
+    if msg_id in led["brief_msgs"]:
+        print("radar: that message is the brief itself, not a reply; nothing done")
+        return
+    if msg_id in led["handled_msgs"]:
+        print("radar: reply already handled; nothing done")
+        return
+    with open(path) as f:
+        reply = f.read()
+    keep = []
+    for line in reply.splitlines():
+        if QUOTE_START.match(line.strip()):
+            break
+        keep.append(line)
+    names = led["briefs"][brief_id]
+    add, skip = parse("\n".join(keep), names)
+    tracked = outreach_names()
+    today = datetime.date.today().isoformat()
+    added, already, skipped = [], [], []
+    for i in sorted(add):
+        c = led["companies"][core(names[i - 1])]
+        url, new = add_to_outreach(c, tracked, dry)
+        (added if new else already).append(c["company"])
+        c.update(status="added", decided=today, outreach=url)
+    for i in sorted(skip):
+        c = led["companies"][core(names[i - 1])]
+        if c["status"] != "added":
+            c.update(status="skipped", decided=today)
+            skipped.append(c["company"])
+    still = [nm for nm in names if led["companies"][core(nm)]["status"] == "open"]
+    print(json.dumps({"added": added, "already_in_outreach": already, "skipped": skipped,
+                      "still_open": still, "understood": bool(add or skip)}))
+    if dry:
+        return
+    led["handled_msgs"].append(msg_id)
+    save(led)
+    if added:
+        notify.send_push("Added to Outreach", ", ".join(added) + ". The job watcher starts on them within minutes.", tags="memo")
 
 
 def main():
@@ -305,10 +269,14 @@ def main():
     if cmd == "seen":
         for c in load()["companies"].values():
             print(f"{c['company']}\t{c['status']}")
-    elif cmd == "send" and len(args) == 2:
-        cmd_send(args[1], dry)
-    elif cmd == "replies":
-        cmd_replies(dry)
+    elif cmd == "render" and len(args) == 3:
+        cmd_render(args[1], args[2])
+    elif cmd == "record" and len(args) == 3:
+        cmd_record(args[1], args[2])
+    elif cmd == "open":
+        cmd_open()
+    elif cmd == "apply" and len(args) == 4:
+        cmd_apply(args[1], args[2], args[3], dry)
     elif cmd == "parse" and len(args) == 3:
         print(parse(args[1], [f"company{i}" for i in range(1, int(args[2]) + 1)]))
     else:
