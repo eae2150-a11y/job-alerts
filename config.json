@@ -46,6 +46,12 @@
     "associate\\s+product\\s+manager",
     "\\bapm\\b"
   ],
+  "_early_skip_note": "Early-career titles that still are not hers: a new-grad engineering req (Cerebras 'Electrical Engineer New Grad') is not a business role. Solutions, sales, customer and forward-deployed engineers stay in.",
+  "early_skip": [
+    "(?<!solutions\\s)(?<!sales\\s)(?<!customer\\s)(?<!deployed\\s)\\bengineer",
+    "\\b(electrical|validation|firmware|asic|silicon|circuit|analog|hardware|mechanical|software|research)\\b",
+    "\\bscientist\\b"
+  ],
   "_skip_note": "Screened out on the title alone. Seniority first, then functions that are not hers, then advertising: she is not interested in Google Ads or ad sales.",
   "skip": [
     "^(sr\\.?|senior|staff|lead|principal|head|chief\\s+(technology|financial|revenue|people))\\b",
@@ -87,7 +93,13 @@
     "buy.?side",
     "media\\s+(buying|planning)",
     "\\bad\\s+(sales|operations|ops|tech|products?)\\b",
-    "(content|brand|social|seo|communications)\\s+strategist"
+    "(content|brand|social|seo|communications)\\s+strategist",
+    "\\bsecurity\\b",
+    "\\bIT\\s+(operations|support|manager|administrator|specialist)",
+    "help\\s*desk|desktop\\s+support",
+    "billing|accounts\\s+(payable|receivable)|\\bcollections\\b",
+    "strategic\\s+finance|\\bfp&a\\b|financial\\s+planning",
+    "escalation"
   ],
   "_locations_note": "A posting is alerted only if its location string lands in one of the buckets listed in keep_locations. Order matters: the first pattern that matches wins, so NY sits above Remote and 'Remote - New York' counts as NY. Drop a bucket from keep_locations to stop alerting on it without deleting its pattern.",
   "location_buckets": {

@@ -63,6 +63,8 @@ def load_config(path=None):
     cfg = json.loads((pathlib.Path(path) if path else HERE / "config.json").read_text())
     joined = lambda key: re.compile("|".join(f"(?:{x})" for x in cfg[key]), re.I)
     WANT, EARLY, SKIP = joined("want"), joined("early"), joined("skip")
+    global EARLY_SKIP
+    EARLY_SKIP = joined("early_skip") if cfg.get("early_skip") else re.compile(r"(?!x)x")
     KEEP_LOCATIONS = tuple(cfg.get("keep_locations", DEFAULT_KEEP))
     if cfg.get("location_buckets"):
         # JSON preserves key order, and order is the bucket priority.
@@ -203,9 +205,15 @@ def postings(company, cfg):
                             remote=bool(REMOTE.search(loc)), url=cfg["url"], posted=""))
     elif ats == "microsoft":
         got = set()
-        for q in cfg.get("queries", DEFAULT_QUERIES):
-            for loc in cfg.get("locations", ["New York"]):
-                for j in _ms_positions(q, loc):
+        # Each query and city is a separate paged search, and run one after another they
+        # took over six minutes. Four at a time keeps the run short without hammering it.
+        from concurrent.futures import ThreadPoolExecutor
+        pairs = [(q, loc) for q in cfg.get("queries", DEFAULT_QUERIES)
+                 for loc in cfg.get("locations", ["New York"])]
+        with ThreadPoolExecutor(4) as pool:
+            pages = list(pool.map(lambda p: list(_ms_positions(*p)), pairs))
+        for (q, loc), page in zip(pairs, pages):
+                for j in page:
                     jid = str(j.get("id") or j.get("displayJobId") or "")
                     if not jid or jid in got:
                         continue
@@ -336,7 +344,8 @@ def wanted(j):
     """Match the role family on the title plus any blurb; screen seniority on the title alone."""
     t = j["title"]
     hay = f"{t} {j.get('blurb', '')}".strip()
-    if EARLY.search(hay) and not re.search(r"\bintern(ship)?\b", t, re.I):
+    if (EARLY.search(hay) and not re.search(r"\bintern(ship)?\b", t, re.I)
+            and not EARLY_SKIP.search(t)):
         return True
     return bool(WANT.search(hay)) and not SKIP.search(t)
 

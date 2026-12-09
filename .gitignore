@@ -4,3 +4,4 @@ digest.md
 .DS_Store
 .env
 local-run.log
+.last_full_run

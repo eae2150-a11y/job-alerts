@@ -23,16 +23,38 @@ def load_watchlist():
     return {k: v for k, v in raw.items() if not k.startswith("_")}
 
 
-def collect(watch):
+# Query-driven big-company searches: about two minutes between them, so a --fast run
+# skips them and they are checked on the slower full run instead.
+SLOW_ATS = {"microsoft", "amazon", "google"}
+
+
+def _fetch(item):
+    company, cfg = item
+    try:
+        return company, checker.postings(company, cfg), None
+    except Exception as e:
+        return company, None, e
+
+
+def collect(watch, skip_ats=()):
     """Return (new_by_company, fresh_state, unresolved, errors)."""
     state = json.loads(STATE.read_text()) if STATE.exists() else None
     seeding = state is None
     state = state or {}
 
     found, fresh, unresolved, errors = {}, {}, {}, {}
-    for company, cfg in sorted(watch.items()):
+    todo = [(c, cfg) for c, cfg in sorted(watch.items()) if cfg.get("ats") not in skip_ats]
+    for c, cfg in sorted(watch.items()):
+        if cfg.get("ats") in skip_ats:
+            fresh[c] = state.get(c, [])
+    # The boards are independent, so fetch them side by side.
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(8) as pool:
+        results = list(pool.map(_fetch, todo))
+    for company, jobs, exc in results:
         try:
-            jobs = checker.postings(company, cfg)
+            if exc is not None:
+                raise exc
         except checker.UnresolvedATS as e:
             unresolved[company] = str(e)
             fresh[company] = state.get(company, [])
@@ -88,7 +110,8 @@ def main():
     mode = sys.argv[1] if len(sys.argv) > 1 else ""
     cfg = checker.load_config()
     watch = load_watchlist()
-    found, fresh, unresolved, errors, seeding = collect(watch)
+    found, fresh, unresolved, errors, seeding = collect(
+        watch, skip_ats=SLOW_ATS if mode == "--fast" else ())
 
     if unresolved or errors:
         UNRESOLVED.write_text(json.dumps(

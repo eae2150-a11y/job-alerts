@@ -2,7 +2,8 @@
 # Run the watcher from the Mac mini every 30 minutes, in place of GitHub's
 # scheduler, which ran the 2-hourly cron only about 2.5 times a day in Nov/Dec 2026.
 #
-#   ./mini.sh install [seconds-between-runs]   default 1800 (30 minutes)
+#   ./mini.sh install [seconds-between-runs]   default 120 (2 minutes; the slow big-company
+#                                              boards run every 30 minutes, FULL_EVERY)
 #   ./mini.sh status                           is it loaded, last lines of the log
 #   ./mini.sh run                              one run now, same as the scheduled one
 #   ./mini.sh uninstall
@@ -44,7 +45,19 @@ run_once() {
   if [ -n "${NOTION_TOKEN:-}" ]; then
     /usr/bin/python3 watchlist_sync.py || echo "watchlist sync failed, checking the current watchlist"
   fi
-  /usr/bin/python3 run.py
+  # Most boards every run; Microsoft, Amazon and Google, which take about two minutes,
+  # only when the last full run is more than FULL_EVERY seconds old.
+  STAMP="$REPO/.last_full_run"
+  now=$(date +%s); last=$(cat "$STAMP" 2>/dev/null || echo 0)
+  if [ $((now - last)) -ge "${FULL_EVERY:-1800}" ]; then
+    /usr/bin/python3 run.py && echo "$now" > "$STAMP"
+  else
+    /usr/bin/python3 run.py --fast
+  fi
+  # Keep the log from growing without limit at one run every couple of minutes.
+  if [ "$(wc -c < "$LOG" 2>/dev/null || echo 0)" -gt 2000000 ]; then
+    tail -n 4000 "$LOG" > "$LOG.tmp" && cat "$LOG.tmp" > "$LOG" && rm -f "$LOG.tmp"
+  fi
   git add -A
   if git diff --cached --quiet; then
     return 0
@@ -59,7 +72,7 @@ run)
   run_once
   ;;
 install)
-  EVERY="${2:-1800}"
+  EVERY="${2:-120}"
   if [[ "$REPO" == *"Mobile Documents"* ]]; then
     echo "This is the iCloud copy. Clone the repo to ~/job-alerts and install from there." >&2
     exit 1
