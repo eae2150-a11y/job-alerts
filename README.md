@@ -10,6 +10,15 @@ GitHub's scheduler ran the 2-hourly cron about 2.5 times a day between 17 Nov an
 
 It runs only while you are logged in, so after a restart (power cut, macOS update) log in once and it resumes. Pull before editing on the laptop, because the mini commits state every run.
 
+## The watchlist follows the Notion tracker
+
+When `NOTION_TOKEN` and `DATABASE_ID` are in `~/.config/jobwatch/env`, every run starts with `watchlist_sync.py`. It reads the Outreach database (read-only), and for each company not yet watched it looks for a Greenhouse, Ashby or Lever board whose own name matches the company. A match is added to `watchlist.json`, and its current openings are marked as seen so only roles posted afterwards alert. A phone push lists what was added and what needs a board found by hand.
+
+- Rows marked "4. Not Interested Right now" are skipped. Nothing is ever removed automatically.
+- Companies with no board found are kept in `sync_state.json` and retried weekly.
+- `_notion_aliases` in `watchlist.json` maps a Notion name to an entry that already covers it (`"Google DeepMind": "Google"`), to `null` to ignore it, or to `{"ats": ..., "slug": ...}` for a board found by hand. `_wrong_boards` lists `ats/slug` pairs the name match got wrong.
+- Test without Notion: `python3 watchlist_sync.py --dry-run --names-file names.txt`.
+
 ## What it checks
 
 Fifty-one companies across four board types, each slug verified against the live API:

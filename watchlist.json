@@ -1,5 +1,27 @@
 {
   "_comment": "company -> applicant tracking system + board slug. Verify a new one with probe.py before adding. google/microsoft/amazon are query-driven big boards: they take optional 'queries' and 'locations' lists, defaulting to DEFAULT_QUERIES and New York. Referral contacts live in referrals.json.",
+  "_notion_aliases": {
+    "_comment": "Notion company name -> the watchlist entry that covers it (\"Google\"), null to never watch it, or {\"ats\",\"slug\"} for a board found by hand. Read by watchlist_sync.py.",
+    "Google (outside DeepMind)": "Google",
+    "Amazon AGI Labs": "Amazon",
+    "Business of AI Program (Columbia)": null,
+    "Founders School": null,
+    "Glean": {
+      "ats": "greenhouse",
+      "slug": "gleanwork"
+    },
+    "SambaNova": {
+      "ats": "greenhouse",
+      "slug": "sambanovasystems"
+    },
+    "Open Philanthropy": {
+      "ats": "ashby",
+      "slug": "coefficientgiving"
+    }
+  },
+  "_wrong_boards": [
+    "greenhouse/osmosis"
+  ],
   "Anthropic": {
     "ats": "greenhouse",
     "slug": "anthropic"
@@ -258,5 +280,129 @@
   "Factory": {
     "ats": "ashby",
     "slug": "factory"
+  },
+  "Adaption Labs": {
+    "ats": "ashby",
+    "slug": "adaption"
+  },
+  "Arcee AI": {
+    "ats": "greenhouse",
+    "slug": "arceeai"
+  },
+  "Boltz": {
+    "ats": "ashby",
+    "slug": "boltz"
+  },
+  "Clay": {
+    "ats": "ashby",
+    "slug": "claylabs"
+  },
+  "Crusoe": {
+    "ats": "ashby",
+    "slug": "crusoe"
+  },
+  "d-Matrix": {
+    "ats": "ashby",
+    "slug": "d-matrix"
+  },
+  "Discovery Loop": {
+    "ats": "ashby",
+    "slug": "discovery-loop"
+  },
+  "Etched": {
+    "ats": "ashby",
+    "slug": "etched"
+  },
+  "fal": {
+    "ats": "ashby",
+    "slug": "fal-ai"
+  },
+  "Fluidstack": {
+    "ats": "ashby",
+    "slug": "fluidstack"
+  },
+  "Fractile": {
+    "ats": "ashby",
+    "slug": "fractile"
+  },
+  "Glean": {
+    "ats": "greenhouse",
+    "slug": "gleanwork"
+  },
+  "Granola": {
+    "ats": "ashby",
+    "slug": "granola"
+  },
+  "Hedra": {
+    "ats": "ashby",
+    "slug": "hedra"
+  },
+  "Inherent": {
+    "ats": "ashby",
+    "slug": "inherent"
+  },
+  "Isomorphic Labs": {
+    "ats": "greenhouse",
+    "slug": "isomorphiclabs"
+  },
+  "Lightmatter": {
+    "ats": "greenhouse",
+    "slug": "lightmatter"
+  },
+  "MatX": {
+    "ats": "ashby",
+    "slug": "matx"
+  },
+  "n8n": {
+    "ats": "ashby",
+    "slug": "n8n"
+  },
+  "Open Philanthropy": {
+    "ats": "ashby",
+    "slug": "coefficientgiving"
+  },
+  "Parloa": {
+    "ats": "ashby",
+    "slug": "parloa"
+  },
+  "PhysicsX": {
+    "ats": "greenhouse",
+    "slug": "physicsx"
+  },
+  "Polyphron": {
+    "ats": "greenhouse",
+    "slug": "polyphron"
+  },
+  "Proxima": {
+    "ats": "ashby",
+    "slug": "proxima"
+  },
+  "Radical Numerics": {
+    "ats": "ashby",
+    "slug": "radical-numerics"
+  },
+  "Reactor": {
+    "ats": "ashby",
+    "slug": "reactor"
+  },
+  "SambaNova": {
+    "ats": "greenhouse",
+    "slug": "sambanovasystems"
+  },
+  "Snorkel AI": {
+    "ats": "greenhouse",
+    "slug": "snorkelai"
+  },
+  "Synthesia": {
+    "ats": "ashby",
+    "slug": "synthesia"
+  },
+  "Tenstorrent": {
+    "ats": "greenhouse",
+    "slug": "tenstorrent"
+  },
+  "Wonderful": {
+    "ats": "ashby",
+    "slug": "wonderful"
   }
 }

@@ -16,6 +16,8 @@
 #   GMAIL_USER=...            (optional, for email alerts)
 #   GMAIL_APP_PASSWORD=...    (optional)
 #   ALERT_TO=...              (optional)
+#   NOTION_TOKEN=...          (optional, read-only integration: syncs the watchlist
+#   DATABASE_ID=...            from the Notion Outreach tracker, see watchlist_sync.py)
 #
 # Run this from a clone of the repo (git clone into ~/job-alerts), not from the
 # iCloud folder: iCloud can evict files and sync .git between two Macs.
@@ -37,6 +39,10 @@ run_once() {
     echo "No $ENVFILE, alerts will not send."
   fi
   git pull --rebase --autostash -q origin main || echo "git pull failed, running on the local copy"
+  # Add any company newly in the Notion Outreach tracker before checking the boards.
+  if [ -n "${NOTION_TOKEN:-}" ]; then
+    /usr/bin/python3 watchlist_sync.py || echo "watchlist sync failed, checking the current watchlist"
+  fi
   /usr/bin/python3 run.py
   git add -A
   if git diff --cached --quiet; then
