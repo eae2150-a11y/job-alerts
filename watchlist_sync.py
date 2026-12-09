@@ -254,7 +254,7 @@ def main():
             lines.append("Now watching: " + ", ".join(sorted(added)))
         if new_unmatched:
             lines.append("No job board found, add by hand: " + ", ".join(new_unmatched))
-        notify.send_ntfy("Watchlist synced from Notion", "\n".join(lines), tags="memo")
+        notify.send_push("Watchlist synced from Notion", "\n".join(lines), tags="memo")
         print("\n".join(lines))
 
 

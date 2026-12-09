@@ -92,7 +92,7 @@ def main():
                     + "\n  ".join(f"{k}: {v}" for k, v in sorted(unresolved.items())))
     text = "\n".join(body)
     notify.send_email(f"Job watch gaps: {len(missing)} untracked, {len(unresolved)} failing", text)
-    notify.send_ntfy("Job watch gaps", text[:3500], tags="warning")
+    notify.send_push("Job watch gaps", text[:3500], tags="warning")
     print(text)
 
 

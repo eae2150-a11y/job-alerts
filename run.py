@@ -119,7 +119,7 @@ def main():
                 notify.send_email(subject, body,
                                   f"<p style='color:#666'>New postings as of {when}</p>{html_body}")
             if (cfg.get("alerts") or {}).get("ntfy", True):
-                notify.send_ntfy(subject, text.strip()[:3500], click_url=first["url"])
+                notify.send_push(subject, text.strip()[:3500], click_url=first["url"])
         print(body)
     else:
         print("Nothing new.")

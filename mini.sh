@@ -16,6 +16,7 @@
 #   GMAIL_USER=...            (optional, for email alerts)
 #   GMAIL_APP_PASSWORD=...    (optional)
 #   ALERT_TO=...              (optional)
+#   IMESSAGE_TO=...           (optional: phone alerts by iMessage, ntfy as fallback)
 #   NOTION_TOKEN=...          (optional, read-only integration: syncs the watchlist
 #   DATABASE_ID=...            from the Notion Outreach tracker, see watchlist_sync.py)
 #
