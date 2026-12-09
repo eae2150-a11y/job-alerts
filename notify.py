@@ -16,22 +16,43 @@ def _env(*names):
     return ""
 
 
-def send_email(subject, body_text, body_html=None):
-    user = _env("GMAIL_USER")
-    password = _env("GMAIL_APP_PASSWORD")
-    to = _env("ALERT_TO") or user
+ICLOUD_DOMAINS = ("me.com", "icloud.com", "mac.com")
+
+
+def mail_account():
+    """(user, app password, smtp host, imap host). MAIL_USER / MAIL_APP_PASSWORD win;
+    the older GMAIL_* names still work. iCloud addresses use Apple's servers, which
+    need an app-specific password from account.apple.com, not the Apple ID password."""
+    user = _env("MAIL_USER", "GMAIL_USER")
+    password = _env("MAIL_APP_PASSWORD", "GMAIL_APP_PASSWORD").replace(" ", "")
+    if user.lower().rsplit("@", 1)[-1] in ICLOUD_DOMAINS:
+        return user, password, "smtp.mail.me.com", "imap.mail.me.com"
+    return user, password, "smtp.gmail.com", "imap.gmail.com"
+
+
+def send_email(subject, body_text, body_html=None, to=None, headers=None):
+    user, password, smtp_host, _ = mail_account()
+    to = to or _env("ALERT_TO") or user
     if not (user and password and to):
-        print("[notify] email skipped: GMAIL_USER / GMAIL_APP_PASSWORD / ALERT_TO not all set")
+        print("[notify] email skipped: MAIL_USER / MAIL_APP_PASSWORD / ALERT_TO not all set")
         return False
     msg = EmailMessage()
     msg["Subject"] = subject
     msg["From"] = user
     msg["To"] = to
+    for k, v in (headers or {}).items():
+        msg[k] = v
     msg.set_content(body_text)
     if body_html:
         msg.add_alternative(body_html, subtype="html")
     try:
-        with smtplib.SMTP_SSL("smtp.gmail.com", 465, context=ssl.create_default_context()) as s:
+        ctx = ssl.create_default_context()
+        if smtp_host == "smtp.gmail.com":
+            s = smtplib.SMTP_SSL(smtp_host, 465, context=ctx, timeout=30)
+        else:
+            s = smtplib.SMTP(smtp_host, 587, timeout=30)
+            s.starttls(context=ctx)
+        with s:
             s.login(user, password)
             s.send_message(msg)
         print(f"[notify] email sent to {to}")
