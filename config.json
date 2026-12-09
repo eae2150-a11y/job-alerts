@@ -5,7 +5,7 @@
     "applied\\s+ai",
     "solutions?\\s+(architect|engineer|consultant|specialist|lead)",
     "customer\\s+(engineer|success|solutions)",
-    "technical\\s+account",
+    "technical\\s+account(?!ing)",
     "sales\\s+engineer",
     "deployment",
     "implementation",
@@ -50,7 +50,8 @@
   "early_skip": [
     "(?<!solutions\\s)(?<!sales\\s)(?<!customer\\s)(?<!deployed\\s)\\bengineer",
     "\\b(electrical|validation|firmware|asic|silicon|circuit|analog|hardware|mechanical|software|research)\\b",
-    "\\bscientist\\b"
+    "\\bscientist\\b",
+    "technical\\s+staff"
   ],
   "_skip_note": "Screened out on the title alone. Seniority first, then functions that are not hers, then advertising: she is not interested in Google Ads or ad sales. Dec 2026 review: no workplace operations, applied AI engineer, or solutions/cloud/innovation architect roles; she wants BD-side, not engineering.",
   "skip": [
@@ -104,7 +105,15 @@
     "applied\\s+ai\\s+engineer",
     "solutions?\\s+architect",
     "cloud\\s+solution",
-    "innovation\\s+architect"
+    "innovation\\s+architect",
+    "design\\s+engineer",
+    "technical\\s+staff",
+    "people\\s+partner",
+    "payment\\s+operations",
+    "procurement",
+    "financial\\s+reporting",
+    "\\baccounting\\b",
+    "gtm\\s+engineer"
   ],
   "_locations_note": "A posting is alerted only if its location string lands in one of the buckets listed in keep_locations. Order matters: the first pattern that matches wins, so NY sits above Remote and 'Remote - New York' counts as NY. Drop a bucket from keep_locations to stop alerting on it without deleting its pattern.",
   "location_buckets": {
