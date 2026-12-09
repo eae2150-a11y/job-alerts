@@ -175,3 +175,21 @@ python3 run.py              # normal run
   of filling with 96 empty commits a day.
 - **This repo is public.** The company list, the filters and the seen-job history are
   all visible. Referral contacts and notes about people are deliberately not in here.
+
+## Company Radar: new companies, only with your approval
+
+A weekly Claude scheduled task (`company-radar`, Mondays) reads the week's AI
+funding and launch news plus your recent meetings, and writes at most five
+suggestions to the Notion **Company Radar** database as `Pending`. It never
+touches Outreach.
+
+You decide each row: set **Decision** to `Approve` or `Reject`.
+- `Approve`: within two minutes `radar_approve.py` (run by `mini.sh`) creates the
+  Outreach row as "1. Target", marks the radar row `Added`, and the watcher starts
+  checking the company's job board.
+- `Reject`: the radar never suggests that company again.
+- Leave it `Pending`: it stays in the queue. While ten or more rows are pending,
+  the radar adds at most two a week, so the queue cannot pile up.
+
+The Notion integration must be connected to the Company Radar database
+(database menu → Connections) for approvals to move.

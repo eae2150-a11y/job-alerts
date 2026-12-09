@@ -42,7 +42,9 @@ run_once() {
   fi
   git pull --rebase --autostash -q origin main || echo "git pull failed, running on the local copy"
   # Add any company newly in the Notion Outreach tracker before checking the boards.
+  # Companies approved in the Notion Company Radar queue go into Outreach first.
   if [ -n "${NOTION_TOKEN:-}" ]; then
+    /usr/bin/python3 radar_approve.py || echo "radar approvals failed, continuing"
     /usr/bin/python3 watchlist_sync.py || echo "watchlist sync failed, checking the current watchlist"
   fi
   # Most boards every run; Microsoft, Amazon and Google, which take about two minutes,
