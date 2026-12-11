@@ -31,9 +31,13 @@
     "public\\s+sector",
     "trust\\s+and\\s+safety",
     "trust\\s*&\\s*safety",
-    "operations\\s+(lead|manager|associate|analyst)"
+    "operations\\s+(lead|manager|associate|analyst)",
+    "founders?['’]?s?['’]?\\s+(associate|office)",
+    "office\\s+of\\s+the\\s+(ceo|coo|cto|president|founders?|chief)",
+    "special\\s+projects",
+    "strategic\\s+projects"
   ],
-  "_want_note": "early matches bypass the role-family filter entirely, because these reqs open once and close fast",
+  "_want_note": "early matches bypass the role-family filter entirely, because these reqs open once and close fast. Founder's associate, founders' office, office of the CEO, special projects and strategic projects are Chief of Staff roles under other titles (added Dec 11 2026).",
   "early": [
     "\\bmba\\b",
     "university\\s+grad",
@@ -53,13 +57,13 @@
     "\\bscientist\\b",
     "technical\\s+staff"
   ],
-  "_skip_note": "Screened out on the title alone. Seniority first, then functions that are not hers, then advertising: she is not interested in Google Ads or ad sales. Dec 2026 review: no workplace operations, applied AI engineer, or solutions/cloud/innovation architect roles; she wants BD-side, not engineering.",
+  "_skip_note": "Screened out on the title alone. Seniority first, then functions that are not hers, then advertising: she is not interested in Google Ads or ad sales. Dec 2026 review: no workplace operations, applied AI engineer, or solutions/cloud/innovation architect roles; she wants BD-side, not engineering. Dec 11 2026: Senior Associate passes the seniority screen, because it is the standard post-MBA level; the max_years_required check reads the description for real seniority. VP and Vice President titles pass too (her call, Dec 11 2026); the years check drops the ones asking for 10+. 'of staff' is exempt from the Staff screen, so 'Chief of Staff to the CEO' gets through.",
   "skip": [
-    "^(sr\\.?|senior|staff|lead|principal|head|chief\\s+(technology|financial|revenue|people))\\b",
-    "\\b(sr\\.?|senior|staff|principal)\\s",
+    "^(sr\\.?|senior|staff|lead|principal|head|chief\\s+(technology|financial|revenue|people))\\b(?!\\.?\\s+associate)",
+    "(?<!of )\\b(sr\\.?|senior|staff|principal)\\s(?!associate)",
     "\\b(iii|iv|v|vi)\\b",
-    "^(director|vp\\b|vice\\s+president)",
-    "\\b(director|vice\\s+president)\\b",
+    "^director",
+    "\\bdirector\\b",
     "engineering\\s+manager",
     "\\bmanager\\s+(ii|iii|iv)\\b",
     "(software|ml|machine\\s+learning|infrastructure|security|platform|backend|frontend|data|research)\\s+engineer",
@@ -113,7 +117,8 @@
     "procurement",
     "financial\\s+reporting",
     "\\baccounting\\b",
-    "gtm\\s+engineer"
+    "gtm\\s+engineer",
+    "executive\\s+(business\\s+partner|assistant)"
   ],
   "_locations_note": "A posting is alerted only if its location string lands in one of the buckets listed in keep_locations. Order matters: the first pattern that matches wins, so NY sits above Remote and 'Remote - New York' counts as NY. Drop a bucket from keep_locations to stop alerting on it without deleting its pattern.",
   "location_buckets": {
