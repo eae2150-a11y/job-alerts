@@ -74,6 +74,9 @@ def collect(watch, skip_ats=()):
             continue
         seen = set(state.get(company, []))
         new = [j for j in matches if j["id"] not in seen]
+        # Drop roles whose floor is too many years of experience. They stay in state,
+        # so each is checked once and never alerts later.
+        new = [j for j in new if not checker.too_senior(j, watch[company])]
         if new:
             # Sort by the bucket order in config.json, so New York roles sit at the top.
             order = {name: i for i, name in enumerate(checker.KEEP_LOCATIONS)}

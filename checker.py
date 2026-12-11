@@ -177,7 +177,8 @@ def postings(company, cfg):
                 continue
             out.append(dict(id=j["id"], title=j.get("title", ""), team=j.get("team", "") or "", blurb="",
                             location=j.get("location", "") or "", remote=bool(j.get("isRemote")),
-                            url=j.get("jobUrl", ""), posted=j.get("publishedAt", "")))
+                            url=j.get("jobUrl", ""), posted=j.get("publishedAt", ""),
+                            desc=j.get("descriptionPlain", "") or ""))
     elif ats == "lever":
         d = fetch(f"https://api.lever.co/v0/postings/{slug}?mode=json")
         for j in d:
@@ -186,7 +187,10 @@ def postings(company, cfg):
             out.append(dict(id=j["id"], title=j.get("text", ""), team=cats.get("team", "") or "", blurb="",
                             location=loc, remote=bool(REMOTE.search(loc)),
                             url=j.get("hostedUrl", ""),
-                            posted=_from_epoch_ms(j.get("createdAt"))))
+                            posted=_from_epoch_ms(j.get("createdAt")),
+                            desc=" ".join([j.get("descriptionPlain", "") or "",
+                                           *[x.get("content", "") or "" for x in j.get("lists") or []],
+                                           j.get("additionalPlain", "") or ""])))
     elif ats == "page":
         # Hand-rolled careers page with no applicant-tracking system behind it.
         # cfg["url"] is the page; cfg["pattern"] pulls out one posting per match.
@@ -251,7 +255,8 @@ def postings(company, cfg):
                                     team=j.get("business_category", "") or "", blurb="",
                                     location=lt, remote=bool(REMOTE.search(lt)),
                                     url=("https://www.amazon.jobs" + path) if path else "",
-                                    posted=j.get("posted_date", "") or ""))
+                                    posted=j.get("posted_date", "") or "",
+                                    desc=j.get("basic_qualifications", "") or ""))
     elif ats == "google":
         # Google's results page is server-rendered, so there is no JSON API to call.
         # The job id and a slug of the title are both in the result hrefs.
@@ -308,6 +313,84 @@ def _from_epoch_ms(ms):
         return datetime.datetime.fromtimestamp(int(ms) / 1000, datetime.timezone.utc).isoformat()
     except Exception:
         return ""
+
+
+# How many years of experience a posting asks for. The title rarely says, so this reads
+# the description: from the listing where the board already returns it (Ashby, Lever,
+# Amazon), otherwise one extra request per new role. Only roles that already passed
+# the role and location filters get checked, so a run makes a handful of these calls.
+_YEARS = re.compile(
+    r"(?<![\d$,.])(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen)"
+    r"\s*\+?\s*(?:(?:-|\u2013|\u2014|to)\s*\d{1,2}\s*\+?\s*)?(?:years|yrs)\b"
+    # Then either a word that says what the years were spent on ("8+ years of pre-sales",
+    # "7+ years in strategy"), or the word experience later in the same sentence.
+    # "Are 18 years of age or older" is the legal working-age line, so "of age" is skipped.
+    r"(?!\s*of\s+age)"
+    r"(?=['\u2019]?\s*(?:of\s+|in\b|as\b|on\b|across\b|at\b|working|leading|building"
+    r"|managing|selling|running|experience)|[^.;\n]{0,120}?experience)", re.I)
+_WORDS = dict(one=1, two=2, three=3, four=4, five=5, six=6, seven=7, eight=8, nine=9,
+              ten=10, eleven=11, twelve=12, fifteen=15)
+
+
+def _plain(x):
+    import html as _html
+    return re.sub(r"\s+", " ", _html.unescape(_html.unescape(re.sub(r"<[^>]+>", " ", x or ""))))
+
+
+def description(j, cfg):
+    """The posting's text, as plain text. Empty when the board will not give it up."""
+    if j.get("desc"):
+        return _plain(j["desc"])
+    ats = cfg.get("ats")
+    try:
+        if ats == "greenhouse":
+            d = fetch(f"https://boards-api.greenhouse.io/v1/boards/{cfg['slug']}/jobs/{j['id']}")
+            return _plain(d.get("content", ""))
+        if ats == "microsoft":
+            d = fetch("https://apply.careers.microsoft.com/api/pcsx/position_details"
+                      f"?position_id={j['id']}&domain=microsoft.com&hl=en")
+            text = _plain((d.get("data") or {}).get("jobDescription", ""))
+            m = re.search(r"Required Qualifications:?(.*?)(?:Preferred Qualifications|Other Requirements)",
+                          text, re.S | re.I)
+            return m.group(1) if m else text
+        if ats == "google":
+            text = _plain(fetch_text(j["url"]))
+            # The page also lists other jobs; keep only this role's minimum qualifications.
+            m = re.search(r"Minimum qualifications:?(.*?)(?:Preferred qualifications|About the job)",
+                          text, re.S)
+            return m.group(1) if m else ""
+    except Exception:
+        return ""
+    return ""
+
+
+def years_required(j, cfg):
+    """The first years-of-experience figure in the posting, or None if it names none.
+    First, because postings state the main requirement before anything else: in
+    "8+ years of pre-sales, including 3+ years leading teams" the 8 is the bar, and a
+    "preferred" figure, when there is one, comes after the required one.
+    Microsoft is the exception. Its required section lists one figure per degree
+    ("13+ years OR Bachelor's AND 10+ years OR Master's AND 8+ years"), and her MBA puts
+    her on the lowest rung, so for Microsoft the smallest figure counts."""
+    nums = []
+    for m in _YEARS.finditer(description(j, cfg)):
+        n = m.group(1).lower()
+        n = _WORDS.get(n) or int(n)
+        if 1 <= n <= 30:
+            nums.append(n)
+    if not nums:
+        return None
+    return min(nums) if cfg.get("ats") == "microsoft" else nums[0]
+
+
+def too_senior(j, cfg):
+    """True when the posting's floor is at or above config.json's max_years_required."""
+    limit = CONFIG.get("max_years_required")
+    if not limit:
+        return False
+    y = years_required(j, cfg)
+    j["years"] = y
+    return y is not None and y >= limit
 
 
 def age_label(posted):

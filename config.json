@@ -133,6 +133,8 @@
     "Remote"
   ],
   "_chief_of_staff_note": "chief of staff is in 'want' and the generic ^chief skip only blocks CTO/CFO/CRO/CPO, so Chief of Staff survives. Verified.",
+  "_max_years_note": "Roles whose description asks for this many years of experience or more never alert. The check reads the first years figure in the posting, which is the required one: '8+ years of pre-sales, including 3+ leading a team' counts as 8. Postings that name no figure always pass. Set to 0 to turn the check off.",
+  "max_years_required": 10,
   "alerts": {
     "email": true,
     "ntfy": true,
