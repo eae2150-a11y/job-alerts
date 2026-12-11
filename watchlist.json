@@ -422,5 +422,9 @@
     "url": "https://foresight.org/about-us/",
     "pattern": "data-element=\"title\"\\s*>\\s*([^<]*?)\\s*</h2>(?=(?:(?!data-element=\"title\").){0,1500}?foresight\\.org/careers/)()",
     "location": "San Francisco, Berlin"
+  },
+  "Tacit Labs": {
+    "ats": "ashby",
+    "slug": "tacit-labs"
   }
 }
