@@ -200,7 +200,7 @@ def postings(company, cfg):
         for title, loc in found:
             blurb = _text(title.partition('<span class="d">')[2])
             title = _text(re.split(r"<span\b", title)[0])
-            loc = _text(loc)
+            loc = _text(loc) or cfg.get("location", "")
             out.append(dict(id=title.lower(), title=title, team=blurb, blurb=blurb, location=loc,
                             remote=bool(REMOTE.search(loc)), url=cfg["url"], posted=""))
     elif ats == "microsoft":
