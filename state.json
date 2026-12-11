@@ -415,6 +415,7 @@
   "e2a1dad4-f2dd-4cd6-b19e-c50bcb51fe0d",
   "f55e793b-ef9b-4e70-8c6b-6b0de57658e9"
  ],
+ "Foresight Institute": [],
  "Fractile": [],
  "Fuse": [
   "3c6a2078-a112-4058-bcc1-82378c828c2f"
@@ -641,6 +642,7 @@
  "Hercules": [
   "cba3db95-09c7-4540-aadf-e7cb6a487e26"
  ],
+ "Ineffable Intelligence": [],
  "Inherent": [],
  "Isomorphic Labs": [],
  "Lambda": [
@@ -745,7 +747,6 @@
   "695f73a5-00f5-416a-8939-78571263819b",
   "6a54037b-0a71-497c-b665-a9c35a806a19",
   "6bddd87a-0aed-415e-86f0-eccb7dbd32f7",
-  "6e9ac42a-c42a-46e0-98fe-ba00c9cb5455",
   "7200090e-a3fe-49f4-8e02-f2df58d46d1a",
   "73875295-889e-4373-b20f-654e85c66ba4",
   "7472e486-0aa6-4f9d-86da-2105a42b2dce",
@@ -846,6 +847,7 @@
   "7a9f6fb5-a207-4f5e-913f-fb33fb573c64"
  ],
  "Periodic Labs": [],
+ "Phylo": [],
  "Physical Intelligence": [
   "567d620f-7600-4e35-9edd-f41ed4db45ce",
   "a7bfa681-3e71-42af-b72f-a9ec144434c6",
@@ -976,6 +978,13 @@
   "f662fde2-ac88-40aa-96d2-4b2fab82efb8",
   "fed8ca9a-0bb7-44ef-a541-0be6a8ae7bba",
   "ff028e8c-4406-4888-bfef-69646be37cb8"
+ ],
+ "Simile": [
+  "22cba4fa-e90f-4825-bd4e-3604b67fcc9d",
+  "3c0ddae9-1053-44ce-9cb3-245bacaceab8",
+  "5e7d7e4d-7a66-45be-9ad5-cfeeae9e19ad",
+  "a85f742f-c8b8-4c67-b9da-22ea47622c3d",
+  "fa0a6f45-21af-43aa-96d0-6bcc4ece750e"
  ],
  "Snorkel AI": [
   "5811245004",
