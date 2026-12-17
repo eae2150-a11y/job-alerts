@@ -430,5 +430,13 @@
   "World Mechanics": {
     "ats": "ashby",
     "slug": "worldmechanics"
+  },
+  "Hiverge": {
+    "ats": "ashby",
+    "slug": "hiverge"
+  },
+  "Mirendil": {
+    "ats": "ashby",
+    "slug": "mirendil"
   }
 }
