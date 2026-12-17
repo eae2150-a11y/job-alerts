@@ -433,6 +433,21 @@ def wanted(j):
     return bool(WANT.search(hay)) and not SKIP.search(t)
 
 
+def alert_all(j, cfg):
+    """True when the company sets "alert_all_since": "YYYY-MM-DD" in watchlist.json and
+    this posting was published on or after that date. Those postings skip the role and
+    seniority filters, for small companies that title every job the same way (Callosum
+    calls every role "Member of Technical Staff"). Postings older than the date, or with
+    no publish date, go through the normal filters, so turning it on does not flood."""
+    since = (cfg or {}).get("alert_all_since")
+    posted = str(j.get("posted") or "")[:10]
+    return bool(since and posted and posted >= since)
+
+
+def role_match(j, cfg):
+    return alert_all(j, cfg) or wanted(j)
+
+
 # Words that carry no geography. Stripping them from a location string leaves the
 # place behind, which is how Remote gets told apart from "Remote - India".
 NO_GEOGRAPHY = re.compile(
@@ -487,7 +502,7 @@ def main():
             errors.append(f"{company}: {type(e).__name__} {e}")
             fresh_state[company] = state.get(company, [])
             continue
-        matches = [j for j in all_jobs if wanted(j)]
+        matches = [j for j in all_jobs if role_match(j, cfg)]
         counts[company] = (len(matches), len(all_jobs))
         fresh_state[company] = sorted(j["id"] for j in matches)
         seen = set(state.get(company, []))

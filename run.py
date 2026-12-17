@@ -64,7 +64,8 @@ def collect(watch, skip_ats=()):
             fresh[company] = state.get(company, [])
             continue
 
-        matches = [j for j in jobs if checker.wanted(j) and checker.keep_location(j)]
+        matches = [j for j in jobs
+                   if checker.role_match(j, watch[company]) and checker.keep_location(j)]
         fresh[company] = sorted({j["id"] for j in matches})
         # Search-driven boards return a different top-100 from run to run, so a role can
         # drop out and come back. Remember every id seen there, or it alerts twice.
@@ -76,7 +77,8 @@ def collect(watch, skip_ats=()):
         new = [j for j in matches if j["id"] not in seen]
         # Drop roles whose floor is too many years of experience. They stay in state,
         # so each is checked once and never alerts later.
-        new = [j for j in new if not checker.too_senior(j, watch[company])]
+        new = [j for j in new if checker.alert_all(j, watch[company])
+               or not checker.too_senior(j, watch[company])]
         if new:
             # Sort by the bucket order in config.json, so New York roles sit at the top.
             order = {name: i for i, name in enumerate(checker.KEEP_LOCATIONS)}

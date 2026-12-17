@@ -1,5 +1,5 @@
 {
-  "_comment": "company -> applicant tracking system + board slug. Verify a new one with probe.py before adding. google/microsoft/amazon are query-driven big boards: they take optional 'queries' and 'locations' lists, defaulting to DEFAULT_QUERIES and New York. Referral contacts live in referrals.json.",
+  "_comment": "company -> applicant tracking system + board slug. Verify a new one with probe.py before adding. google/microsoft/amazon are query-driven big boards: they take optional 'queries' and 'locations' lists, defaulting to DEFAULT_QUERIES and New York. Referral contacts live in referrals.json. Optional 'alert_all_since': 'YYYY-MM-DD' alerts on every posting published on or after that date, skipping the role and seniority filters (location still applies).",
   "_notion_aliases": {
     "_comment": "Notion company name -> the watchlist entry that covers it (\"Google\"), null to never watch it, or {\"ats\",\"slug\"} for a board found by hand. Read by watchlist_sync.py.",
     "Google (outside DeepMind)": "Google",
@@ -441,6 +441,7 @@
   },
   "Callosum": {
     "ats": "ashby",
-    "slug": "callosum"
+    "slug": "callosum",
+    "alert_all_since": "2026-12-17"
   }
 }

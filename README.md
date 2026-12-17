@@ -145,6 +145,14 @@ Pick one. To drop the GitHub side, delete the `schedule:` block from
 slug first, for example `curl -s -o /dev/null -w "%{http_code}" https://api.ashbyhq.com/posting-api/job-board/SLUG`
 should return 200. If no board type fits, use `{"ats": "generic", "url": "<careers page>"}`.
 
+**Alerting on everything at one company.** Add `"alert_all_since": "YYYY-MM-DD"` to its
+watchlist entry, set to the day you add it. Every posting published on or after that
+date alerts, whatever the title, and skips the seniority check; location still applies.
+Older postings go through the normal filters, so turning it on does not flood. Use it for
+small companies that title every job the same way: Callosum calls every role "Member of
+Technical Staff", which `skip` drops, so a Chief of Staff posting there would otherwise be
+missed. It needs a board that publishes dates (Greenhouse, Lever, Ashby).
+
 **Companies that fail** are written to `unresolved.json` after every run, and the
 weekly Notion gap check emails the list.
 
