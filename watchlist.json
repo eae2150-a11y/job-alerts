@@ -443,5 +443,10 @@
     "ats": "ashby",
     "slug": "callosum",
     "alert_all_since": "2026-12-17"
+  },
+  "METR": {
+    "ats": "lever",
+    "slug": "metr",
+    "alert_all_since": "2026-12-29"
   }
 }
