@@ -4,7 +4,11 @@ Checks every company on the watchlist every 2 hours and alerts on new postings
 that match the filters. Email plus a phone push. Runs on GitHub Actions, so nothing
 needs to be open on a laptop.
 
-## Where it runs now: the Mac mini
+## Where it runs now: GitHub, started by cron-job.org (from 29 Dec 2026)
+
+The Mac mini stopped running on 22 Dec 2026, most likely a restart that left it at the FileVault login screen, while Emilia was in Argentina. Since 29 Dec a free cron-job.org job sends a POST to GitHub's workflow_dispatch API every 30 minutes, which starts watch.yml right away (GitHub's own cron is what lagged; manual dispatches do not). The request uses a fine-grained token limited to this repo with Actions read and write. When the mini is running again, pause the cron-job.org job so the two do not both alert.
+
+## The Mac mini setup
 
 GitHub's scheduler ran the 2-hourly cron about 2.5 times a day between 17 Nov and 8 Dec 2026, with a median gap of 9 hours and one of 27. The schedule is now off and the Mac mini runs mini.sh every 30 minutes. Each run pulls from GitHub, checks the boards, then commits and pushes state.json, so edit the watchlist from anywhere and push. The setup commands are at the top of mini.sh.
 
