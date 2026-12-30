@@ -1,7 +1,12 @@
 name: job watch
 
 on:
-  # No schedule: the Mac mini runs mini.sh every 30 minutes. GitHub ran this cron only about 2.5 times a day.
+  # Backstop while the Mac mini is down (since 22 Dec 2026). cron-job.org is meant to
+  # start this every 30 minutes through workflow_dispatch; GitHub's own cron is slow and
+  # irregular but keeps the watcher alive if that outside job stops. Remove the schedule
+  # once the mini is running again.
+  schedule:
+    - cron: "7,37 * * * *"
   workflow_dispatch:
 
 # Never let two runs overlap: both would read the same state and the second would
